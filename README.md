@@ -131,6 +131,18 @@ AROMA loads all submissions into one database, derives the detection limits and 
 5. Use A followed by 1 or 2 digits for the aliquot, for example A1. Give each laboratory its own aliquot number for a tube.
 6. Write codes in capital letters and digits. Do not use underscores in codes.
 
+### Barcoded standards
+
+UoM labels every standard centrally, so that a scan at the instrument gives the same identifier that appears in the file name and in the workbook.
+
+1. UoM applies a Code 128 barcode to every standard vial or tube before dispatch.
+2. The barcode encodes the standard ID, a hyphen and the aliquot, for example STD0000123-A1. This is the SAMPLEID-ALIQUOT part of the raw file name (Figure 6). The same text is printed in readable characters beside the barcode.
+3. A laboratory that decants a standard into a new tube labels it with the same standard ID, its own aliquot number and the same Code 128 format.
+4. Scan the barcode when the tube is entered into the acquisition sequence. Use the scanned text in the raw file name and in the sample_id and aliquot columns of sample_manifest and run_manifest. Do not retype it.
+5. Never reuse a code for a different tube. Replace a damaged label with a new print of the same text.
+6. Do not put the SOP or its version in the barcode. Record sop_id and sop_version for every injection in run_manifest.
+7. Laboratories may label SPK, BLK, QCP and SMP samples in the same way. This is not required.
+
 ### Raw file names
 
 Use the pattern LAB_PLATFORM_YYYYMMDD_SAMPLEID-ALIQUOT_Rnn_RUNNO.ext (Figure 6). Where a file holds timed collection, add _Tn after the aliquot, as in LAB_PLATFORM_YYYYMMDD_SAMPLEID-ALIQUOT_Tn_Rnn_RUNNO.ext.
