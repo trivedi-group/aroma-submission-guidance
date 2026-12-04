@@ -1,6 +1,6 @@
 # AROMA data submission
 
-Version 0.2. Applies to UoM, EES, LU, UoR and WYT.
+Version 0.2. Applies to UoM, EES, LU, UoR, WYT and SFH.
 
 ## Materials
 
@@ -90,6 +90,7 @@ Complete steps 1 to 5 for every batch (Figure 1).
 <tr><td>LU</td><td>200001</td><td>300000</td></tr>
 <tr><td>UoR</td><td>300001</td><td>400000</td></tr>
 <tr><td>WYT</td><td>400001</td><td>500000</td></tr>
+<tr><td>SFH</td><td>500001</td><td>600000</td></tr>
 </tbody>
 </table>
 
@@ -132,15 +133,16 @@ AROMA loads all submissions into one database, derives the detection limits and 
 
 ### Raw file names
 
-Use the pattern LAB_PLATFORM_YYYYMMDD_SAMPLEID-ALIQUOT_Rnn_RUNNO.ext (Figure 6).
+Use the pattern LAB_PLATFORM_YYYYMMDD_SAMPLEID-ALIQUOT_Rnn_RUNNO.ext (Figure 6). Where a file holds timed collection, add _Tn after the aliquot, as in LAB_PLATFORM_YYYYMMDD_SAMPLEID-ALIQUOT_Tn_Rnn_RUNNO.ext.
 
 1. Do not repeat the sample type. The sample ID prefix gives it.
 2. Write the replicate as Rnn and the run number with 4 digits. The run number is unique within the laboratory and day.
-3. Zip each vendor folder (.d or .raw directory) into one file with the same name stem.
-4. Do not use spaces.
-5. Save a corrected file as a new file with a new run number. Do not overwrite or rename a submitted file.
-6. Keep each batch in a folder named YYYYMMDD_Bnn.
-7. Make the run_id in the run_manifest sheet equal to the file name without its extension.
+3. Write Tn with n from 1 to 24, the number of hours of collection that the single file holds. SFH must always include it, for example SFH_PTRMS_20270209_SMP0500001-A1_T6_R01_0042.raw. Other laboratories may include it.
+4. Zip each vendor folder (.d or .raw directory) into one file with the same name stem.
+5. Do not use spaces.
+6. Save a corrected file as a new file with a new run number. Do not overwrite or rename a submitted file.
+7. Keep each batch in a folder named YYYYMMDD_Bnn.
+8. Make the run_id in the run_manifest sheet equal to the file name without its extension.
 
 ### Formats
 
@@ -226,6 +228,7 @@ Columns: lab*, platform*, aroma_id*, adduct*, buffer_gas*, method*, calibrant*, 
 | LU | Loughborough University |
 | UOR | University of Reading |
 | WYT | University of Manchester breath laboratory at Wythenshawe Hospital |
+| SFH | Salford House |
 
 ### Platforms
 

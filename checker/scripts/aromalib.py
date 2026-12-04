@@ -128,6 +128,10 @@ def _prefix(col):
     return f"substr({q(col)}, 1, 3)"
 
 
+# Laboratories whose files cover timed collection and must carry the hours token _T1 to _T24 in the run_id.
+HOURS_LABS = ('SFH',)
+
+
 def _fail(con, report, table, label, column, message, where_sql, extra_cols=""):
     """Record one grouped error for rows of `table` matching where_sql."""
     count = con.execute(f"SELECT count(*) FROM {q(table)} WHERE {where_sql}").fetchone()[0]
@@ -232,13 +236,15 @@ def cross_checks(con, report, lab=None):
         _fail(con, report, L, L, "lab", f"lab is not the submitting lab {lab}", f"lab <> {lit(lab)}")
     # run_id must agree with the fields it encodes
     parts = "string_split(run_id, '_')"
+    off = f"CASE WHEN regexp_matches({parts}[5], '^T[0-9]+$') THEN 1 ELSE 0 END"
     for expr, name, text in (
         (f"{parts}[1] <> lab", "lab", "lab in run_id differs from the lab column"),
         (f"{parts}[2] <> platform", "platform", "platform in run_id differs from the platform column"),
         (f"{parts}[3] <> strftime(TRY_CAST(run_date AS DATE), '%Y%m%d')", "run_date", "date in run_id differs from run_date"),
         (f"{parts}[4] <> sample_id || '-' || aliquot", "sample_id", "sample and aliquot in run_id differ from the sample columns"),
-        (f"{parts}[5] <> 'R' || lpad(replicate, 2, '0')", "replicate", "replicate in run_id differs from the replicate column"),
-        (f"TRY_CAST({parts}[6] AS INTEGER) <> TRY_CAST(run_no AS INTEGER)", "run_no", "run number in run_id differs from run_no"),
+        (f"{parts}[5 + {off}] <> 'R' || lpad(replicate, 2, '0')", "replicate", "replicate in run_id differs from the replicate column"),
+        (f"TRY_CAST({parts}[6 + {off}] AS INTEGER) <> TRY_CAST(run_no AS INTEGER)", "run_no", "run number in run_id differs from run_no"),
+        (f"lab IN ({', '.join(lit(c) for c in HOURS_LABS)}) AND NOT regexp_matches(run_id, '_T[0-9]+_R[0-9]{{2}}_')", "run_id", "this laboratory must give the collection hours as _Tn after the aliquot"),
     ):
         _fail(con, report, L, L, name, text, f"NOT {_blank('run_id')} AND regexp_matches(run_id, {lit(TABLES[L]['columns'][0]['pattern'])}) AND ({expr})")
     _fail(con, report, L, L, "run_type", "run_type does not agree with the sample prefix",

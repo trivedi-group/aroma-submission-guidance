@@ -69,7 +69,7 @@ One row per acquisition. The run_id is the file name without its extension and e
 
 Held by: the submitting laboratory. Table is required in a submission. Unique key: run_id.
 
-- run_id: required, string, pattern ^[A-Z][A-Z0-9]{1,5}_[A-Z0-9]{3,8}_[0-9]{8}_(STD|SPK|BLK|QCP|SMP)[0-9]{7}-A[0-9]{1,2}_R[0-9]{2}_[0-9]{4}$. LAB_PLATFORM_YYYYMMDD_SAMPLEID-ALIQUOT_Rnn_RUNNO, the file name without its extension.
+- run_id: required, string, pattern ^[A-Z][A-Z0-9]{1,5}_[A-Z0-9]{3,8}_[0-9]{8}_(STD|SPK|BLK|QCP|SMP)[0-9]{7}-A[0-9]{1,2}(_T([1-9]|1[0-9]|2[0-4]))?_R[0-9]{2}_[0-9]{4}$. LAB_PLATFORM_YYYYMMDD_SAMPLEID-ALIQUOT_Rnn_RUNNO, with _Tn after the aliquot where a file holds n hours of collection (SFH always), the file name without its extension.
 - lab: required, string, one of the codes in registry/vocab/labs.csv.
 - platform: required, string, one of the codes in registry/vocab/platforms.csv.
 - run_date: required, date.
