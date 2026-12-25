@@ -44,6 +44,29 @@ def vocab_codes(name):
         return sorted({row[col] for row in csv.DictReader(handle)})
 
 
+def platform_codes(column, value):
+    """Platform codes whose vocabulary row has the given value, for example sampling = online."""
+    with (VOCAB_DIR / "platforms.csv").open(newline="", encoding="utf-8") as handle:
+        return sorted(r["code"] for r in csv.DictReader(handle) if r[column] == value)
+
+
+def in_list(codes):
+    """SQL list of codes, never empty."""
+    return "(" + ", ".join(lit(c) for c in codes or [""]) + ")"
+
+
+def online_only_aliquot():
+    """SQL condition on sample_manifest: the aliquot has runs, and every one is on an online platform."""
+    match = "SELECT 1 FROM run_manifest o WHERE o.sample_id = sample_manifest.sample_id AND o.aliquot = sample_manifest.aliquot"
+    codes = in_list(platform_codes("sampling", "online"))
+    return f"(EXISTS ({match}) AND NOT EXISTS ({match} AND o.platform NOT IN {codes}))"
+
+
+def ts(col):
+    """SQL for a date and time with offset as a UTC timestamp."""
+    return f"TRY_CAST({col} AS TIMESTAMPTZ)"
+
+
 def file_kind_extensions():
     with (VOCAB_DIR / "file_kinds.csv").open(newline="", encoding="utf-8") as handle:
         return [(r["kind"], r["extension"]) for r in csv.DictReader(handle)]
@@ -161,6 +184,8 @@ def check_columns(con, table, report, label=None):
             if col.get("required_unless_type") and has_sample:
                 prefixes = ", ".join(lit(p) for p in col["required_unless_type"])
                 required_cond = f"{_prefix('sample_id')} NOT IN ({prefixes})"
+            if col.get("not_required_online"):
+                required_cond += f" AND NOT {online_only_aliquot()}"
         elif col.get("required_if_type") and has_sample:
             prefixes = ", ".join(lit(p) for p in col["required_if_type"])
             required_cond = f"{_prefix('sample_id')} IN ({prefixes})"
@@ -215,6 +240,75 @@ def check_foreign_keys(con, table, report, label=None):
             report.error(label, ",".join(cols), f"no matching {ref} ({', '.join(refcols)}) for {count} rows: {shown}")
 
 
+def check_one_basis(con, report):
+    """One response basis per fitted series, because responses on different bases cannot share a slope."""
+    rows = con.execute(
+        "SELECT r.lab, r.platform, c.aroma_id, c.reagent_ion, string_agg(DISTINCT c.response_basis, ', ' ORDER BY c.response_basis) "
+        "FROM calibration_points c JOIN run_manifest r USING (run_id) WHERE r.run_status = 'ok' "
+        "GROUP BY 1, 2, 3, 4 HAVING count(DISTINCT c.response_basis) > 1 ORDER BY 1, 2, 3, 4").fetchall()
+    if rows:
+        report.error("calibration_points", "response_basis",
+                     f"more than one response_basis for the same compound, platform and reagent ion ({len(rows)} series, for example {rows[:MAX_SHOWN]})")
+
+
+def check_online(con, report):
+    """Rules for end times, online platforms, reagent ions, steps and estimates."""
+    S, R, P, C = "sample_manifest", "run_manifest", "calibration_steps", "calibration_points"
+    online = in_list(platform_codes("sampling", "online"))
+    reagent = in_list(platform_codes("reagent_ion", "Y"))
+    on_cal = f"platform IN {online} AND run_type IN ('std', 'spiked') AND run_status = 'ok'"
+
+    _fail(con, report, S, S, "collection_end_datetime", "collection end is not after the start",
+          f"{ts('collection_end_datetime')} <= {ts('collection_datetime')}")
+    _fail(con, report, R, R, "run_end_datetime", "run end is not after the start",
+          f"{ts('run_end_datetime')} <= {ts('injection_datetime')}")
+
+    # reagent ion
+    for table, has in ((C, f"run_id IN (SELECT run_id FROM run_manifest WHERE platform IN {reagent})"),
+                       ("features", f"run_id IN (SELECT run_id FROM run_manifest WHERE platform IN {reagent})"),
+                       ("sensitivity_estimates", f"platform IN {reagent}")):
+        _fail(con, report, table, table, "reagent_ion", "reagent_ion is required for this platform", f"{_blank('reagent_ion')} AND {has}")
+        _fail(con, report, table, table, "reagent_ion", "reagent_ion must be blank for this platform", f"NOT {_blank('reagent_ion')} AND NOT ({has})")
+
+    # steps
+    has_steps = "run_id IN (SELECT run_id FROM calibration_steps)"
+    _fail(con, report, P, P, "end_datetime", "step end is not after its start", f"{ts('end_datetime')} <= {ts('start_datetime')}")
+    _fail(con, report, P, P, "start_datetime", "step overlaps another step of the same run",
+          "EXISTS (SELECT 1 FROM calibration_steps o WHERE o.run_id = calibration_steps.run_id AND o._row <> calibration_steps._row "
+          f"AND {ts('o.start_datetime')} < {ts('calibration_steps.end_datetime')} AND {ts('o.end_datetime')} > {ts('calibration_steps.start_datetime')})")
+    _fail(con, report, P, P, "start_datetime", "step lies outside the start and end of its run",
+          "EXISTS (SELECT 1 FROM run_manifest r WHERE r.run_id = calibration_steps.run_id "
+          f"AND ({ts('calibration_steps.start_datetime')} < {ts('r.injection_datetime')} OR {ts('calibration_steps.end_datetime')} > {ts('r.run_end_datetime')}))")
+    _fail(con, report, P, P, "averaging_time_s", "averaging time is longer than the step",
+          f"{ts('start_datetime')} + to_microseconds(CAST(TRY_CAST(averaging_time_s AS DOUBLE) * 1000000 AS BIGINT)) > {ts('end_datetime')}")
+    _fail(con, report, C, C, "step_no", "step_no is required because the run has rows in calibration_steps", f"{_blank('step_no')} AND {has_steps}")
+    _fail(con, report, R, R, "liquid_flow_ul_min", "flows and averaging time belong in calibration_steps for a run that has steps",
+          f"NOT ({_blank('liquid_flow_ul_min')} AND {_blank('gas_flow_l_min')} AND {_blank('averaging_time_s')}) AND {has_steps}")
+
+    # the mixing ratio must be derivable
+    for col in ("liquid_flow_ul_min", "gas_flow_l_min"):
+        _fail(con, report, R, R, col, f"{col} is required for calibration on an online platform, no mixing ratio can be derived without it",
+              f"{_blank(col)} AND {on_cal} AND NOT {has_steps}")
+        _fail(con, report, P, P, col, f"{col} is required for every step on an online platform, no mixing ratio can be derived without it",
+              f"{_blank(col)} AND run_id IN (SELECT run_id FROM run_manifest WHERE {on_cal})")
+    for col in ("gas_flow_ref_temp_c", "gas_flow_ref_pressure_kpa"):
+        _fail(con, report, R, R, col, f"{col} is required for calibration on an online platform", f"{_blank(col)} AND {on_cal}")
+
+    # estimates
+    _fail(con, report, "sensitivity_estimates", "sensitivity_estimates", "loq_estimate", "loq_estimate is below lod_estimate",
+          "TRY_CAST(loq_estimate AS DOUBLE) < TRY_CAST(lod_estimate AS DOUBLE)")
+
+    # warnings
+    def warn(table, column, message, where):
+        n = con.execute(f"SELECT count(*) FROM {q(table)} WHERE {where}").fetchone()[0]
+        if n:
+            report.warn(table, column, f"{message} ({n} rows)")
+
+    warn(S, "collection_end_datetime", "no end time for an online sample", f"{_prefix('sample_id')} = 'SMP' AND {_blank('collection_end_datetime')} AND {online_only_aliquot()}")
+    warn(R, "averaging_time_s", "no averaging time for an online calibration run", f"{on_cal} AND {_blank('averaging_time_s')} AND NOT {has_steps}")
+    warn(P, "averaging_time_s", "no averaging time for a step", _blank("averaging_time_s"))
+
+
 def cross_checks(con, report, lab=None):
     """Rules that span tables. Each is one set-based query."""
     L = "run_manifest"
@@ -233,7 +327,8 @@ def cross_checks(con, report, lab=None):
     if lab:
         _fail(con, report, "sample_manifest", "sample_manifest", "holding_lab", f"holding_lab is not the submitting lab {lab}",
               f"holding_lab <> {lit(lab)}")
-        _fail(con, report, L, L, "lab", f"lab is not the submitting lab {lab}", f"lab <> {lit(lab)}")
+        for t in (L, "sensitivity_estimates"):
+            _fail(con, report, t, t, "lab", f"lab is not the submitting lab {lab}", f"lab <> {lit(lab)}")
     # run_id must agree with the fields it encodes
     parts = "string_split(run_id, '_')"
     off = f"CASE WHEN regexp_matches({parts}[5], '^T[0-9]+$') THEN 1 ELSE 0 END"
@@ -253,7 +348,7 @@ def cross_checks(con, report, lab=None):
           f"(run_type = 'blank' AND {_prefix('sample_id')} <> 'BLK') OR (run_type = 'qc' AND {_prefix('sample_id')} <> 'QCP') OR "
           f"(run_type = 'sample' AND {_prefix('sample_id')} <> 'SMP'))")
     _fail(con, report, L, L, "delivered_volume_ul", "delivered_volume_ul is required for standard and spiked runs",
-          f"{_blank('delivered_volume_ul')} AND run_type IN ('std', 'spiked')")
+          f"{_blank('delivered_volume_ul')} AND run_type IN ('std', 'spiked') AND platform NOT IN {in_list(platform_codes('sampling', 'online'))}")
     # the run's lab must hold the aliquot
     _fail(con, report, L, L, "sample_id", "run's lab is not the holding_lab of that aliquot",
           "EXISTS (SELECT 1 FROM sample_manifest s WHERE s.sample_id = run_manifest.sample_id AND s.aliquot = run_manifest.aliquot AND s.holding_lab <> run_manifest.lab)")
@@ -297,6 +392,8 @@ def cross_checks(con, report, lab=None):
     # a calibration point needs a lab-set range flag consistency
     _fail(con, report, C, C, "in_range", "use_for_lod is Y but in_range is N",
           "use_for_lod = 'Y' AND in_range = 'N'")
+    check_online(con, report)
+    check_one_basis(con, report)
 
 
 def check_submission(folder, lab=None, standards_dir=None):
@@ -309,7 +406,7 @@ def check_submission(folder, lab=None, standards_dir=None):
         path = Path(standards_dir) / f"{name}.csv" if standards_dir else ROOT / TABLES[name]["path"]
         load_table(con, name, path, report, label=name)
     # Run, sample and file manifests are required only when the folder carries run level data.
-    has_runs = any((folder / f"{n}.csv").exists() for n in ("calibration_points", "features"))
+    has_runs = any((folder / f"{n}.csv").exists() for n in ("calibration_points", "features", "calibration_steps"))
     for name, spec in TABLES.items():
         if spec["where"] != "lab":
             continue

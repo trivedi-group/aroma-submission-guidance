@@ -1,6 +1,6 @@
 """Convert a filled submission workbook into the CSV tables the checker and the build read.
 
-    python scripts/xlsx_to_csv.py "Submission v1 LU.xlsx" submissions/LU/20270209_B01
+    python scripts/xlsx_to_csv.py "Submission v2 LU.xlsx" submissions/LU/20270209_B01
 
 One CSV is written per sheet that holds data rows. Sheets with only a header row are skipped.
 Cells are written exactly as typed. Dates typed as real Excel dates become YYYY-MM-DD. Date and

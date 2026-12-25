@@ -1,0 +1,2 @@
+lab,platform,aroma_id,reagent_ion,lod_estimate,loq_estimate,mixing_ratio_unit,averaging_time_s,estimate_basis
+EES,CITOF,AROMA-000004,iodide,40,120,pptv,60,synthetic demonstration

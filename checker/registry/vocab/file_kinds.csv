@@ -6,6 +6,7 @@ raw_vendor,wiff
 raw_vendor,wiff.zip
 raw_vendor,qgd
 raw_vendor,lcd
+raw_vendor,h5
 mzml,mzML
 mzml,mzML.gz
 feature_table,csv

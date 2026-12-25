@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "notes": "Single source of truth for every table a laboratory or UoM submits. The checker, the database builder, the CSV templates and the data dictionary are all generated from this file. Types: string, int, number, date (YYYY-MM-DD), datetime (ISO 8601 with offset), bool (Y or N).",
   "tables": {
     "standards": {
@@ -120,7 +120,7 @@
     },
     "sample_manifest": {
       "where": "lab",
-      "description": "One row per aliquot analysed by the laboratory. The mandatory collection fields are required for every sample type except standards.",
+      "description": "One row per aliquot analysed by the laboratory. The mandatory collection fields are required for every sample type except standards. Sorbent, volume, flow, storage and transport are not required for an aliquot that is measured only on online platforms (CITOF, PTRMS).",
       "key": [
         "sample_id",
         "aliquot"
@@ -188,7 +188,14 @@
           "required": true,
           "required_unless_type": [
             "STD"
-          ]
+          ],
+          "description": "Start of collection. For an online measurement, the start of the sampled period."
+        },
+        {
+          "name": "collection_end_datetime",
+          "type": "datetime",
+          "required": false,
+          "description": "End of collection, or of the sampled period for an online measurement."
         },
         {
           "name": "collection_device",
@@ -196,7 +203,8 @@
           "required": true,
           "required_unless_type": [
             "STD"
-          ]
+          ],
+          "description": "Device that took the sample. For an online measurement, the inlet."
         },
         {
           "name": "sorbent",
@@ -204,7 +212,8 @@
           "required": true,
           "required_unless_type": [
             "STD"
-          ]
+          ],
+          "not_required_online": true
         },
         {
           "name": "volume_ml",
@@ -213,7 +222,8 @@
           "required_unless_type": [
             "STD"
           ],
-          "min": 0
+          "min": 0,
+          "not_required_online": true
         },
         {
           "name": "flow_ml_min",
@@ -222,7 +232,8 @@
           "required_unless_type": [
             "STD"
           ],
-          "min": 0
+          "min": 0,
+          "not_required_online": true
         },
         {
           "name": "temperature_c",
@@ -249,7 +260,8 @@
           "required_unless_type": [
             "STD"
           ],
-          "min": 0
+          "min": 0,
+          "not_required_online": true
         },
         {
           "name": "transport_conditions",
@@ -257,7 +269,8 @@
           "required": true,
           "required_unless_type": [
             "STD"
-          ]
+          ],
+          "not_required_online": true
         }
       ],
       "optional": false
@@ -381,7 +394,8 @@
           "name": "batch_id",
           "type": "string",
           "required": true,
-          "pattern": "^[0-9]{8}_B[0-9]{2}$"
+          "pattern": "^[0-9]{8}_B[0-9]{2}$",
+          "description": "Groups the runs that are submitted together in one workbook and one folder, YYYYMMDD_Bnn. Blanks and failed runs are counted on the card by batch, so keep them in the batch they belong to."
         },
         {
           "name": "run_type",
@@ -403,22 +417,32 @@
         {
           "name": "injection_datetime",
           "type": "datetime",
-          "required": true
+          "required": true,
+          "description": "Injection time. For an online platform, the start of the measurement."
+        },
+        {
+          "name": "run_end_datetime",
+          "type": "datetime",
+          "required": false,
+          "description": "End of the measurement."
         },
         {
           "name": "instrument_id",
           "type": "string",
-          "required": true
+          "required": true,
+          "description": "Set by the laboratory. One fixed code per instrument, for example LU-INS1."
         },
         {
           "name": "method_id",
           "type": "string",
-          "required": true
+          "required": true,
+          "description": "Set by the laboratory. Code of the acquisition method."
         },
         {
           "name": "sop_id",
           "type": "string",
-          "required": true
+          "required": true,
+          "description": "Set by the laboratory. Code of its own SOP, for example SOP-LU-01."
         },
         {
           "name": "sop_version",
@@ -430,7 +454,44 @@
           "type": "number",
           "required": false,
           "min": 0,
-          "description": "Volume of standard loaded, injected or spiked. Required for std and spiked runs."
+          "description": "Volume of standard loaded, injected or spiked. Required for std and spiked runs, except on online platforms."
+        },
+        {
+          "name": "liquid_flow_ul_min",
+          "type": "number",
+          "required": false,
+          "min": 0,
+          "description": "Liquid delivery rate of the standard into the gas flow, microlitres per minute. Use this column when the whole file is one concentration step. Use calibration_steps when the file holds several. Required for calibration on online platforms."
+        },
+        {
+          "name": "gas_flow_l_min",
+          "type": "number",
+          "required": false,
+          "min_exclusive": 0,
+          "description": "Total gas flow that the standard is delivered into, after any dilution, litres per minute at the reference temperature and pressure in run_manifest. Use this column when the whole file is one concentration step. Use calibration_steps when the file holds several. Required for calibration on online platforms."
+        },
+        {
+          "name": "gas_flow_ref_temp_c",
+          "type": "number",
+          "required": false,
+          "min": -50,
+          "max": 100,
+          "description": "Reference temperature of the gas flow controller, degrees C. Applies to every step of the run. Required for std and spiked runs on online platforms."
+        },
+        {
+          "name": "gas_flow_ref_pressure_kpa",
+          "type": "number",
+          "required": false,
+          "min_exclusive": 0,
+          "max": 200,
+          "description": "Reference pressure of the gas flow controller, kPa. Applies to every step of the run. Required for std and spiked runs on online platforms."
+        },
+        {
+          "name": "averaging_time_s",
+          "type": "number",
+          "required": false,
+          "min_exclusive": 0,
+          "description": "Averaging time of the reported response, seconds. Use this column when the whole file is one concentration step. Use calibration_steps when the file holds several."
         },
         {
           "name": "processing_software",
@@ -454,7 +515,7 @@
     },
     "file_manifest": {
       "where": "lab",
-      "description": "One row per file, raw or exported. Raw vendor folders are archived as a single zip so that one checksum covers them.",
+      "description": "One row per file, raw or exported. Every run with run_status ok needs its raw_vendor row. An mzML row is needed only where msconvert can read the raw file. Raw vendor folders are archived as a single zip so that one checksum covers them.",
       "key": [
         "file_name"
       ],
@@ -513,12 +574,81 @@
       ],
       "optional": false
     },
-    "calibration_points": {
+    "calibration_steps": {
       "where": "lab",
-      "description": "One response per run and compound. The amount is never typed by the laboratory. It is derived from the standard registry and the delivered volume in the run manifest.",
+      "description": "One row per concentration step, only for a raw file that holds several steps. A file that holds one step needs no row here, and its flows go in run_manifest.",
       "key": [
         "run_id",
-        "aroma_id"
+        "step_no"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "run_id"
+          ],
+          "ref_table": "run_manifest",
+          "ref_columns": [
+            "run_id"
+          ]
+        }
+      ],
+      "columns": [
+        {
+          "name": "run_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "step_no",
+          "type": "int",
+          "required": true,
+          "min": 1,
+          "max": 999
+        },
+        {
+          "name": "start_datetime",
+          "type": "datetime",
+          "required": true,
+          "description": "Start of the step."
+        },
+        {
+          "name": "end_datetime",
+          "type": "datetime",
+          "required": true,
+          "description": "End of the step."
+        },
+        {
+          "name": "liquid_flow_ul_min",
+          "type": "number",
+          "required": false,
+          "min": 0,
+          "description": "Liquid delivery rate of the standard into the gas flow, microlitres per minute. Required for calibration on online platforms."
+        },
+        {
+          "name": "gas_flow_l_min",
+          "type": "number",
+          "required": false,
+          "min_exclusive": 0,
+          "description": "Total gas flow that the standard is delivered into, after any dilution, litres per minute at the reference temperature and pressure in run_manifest. Required for calibration on online platforms."
+        },
+        {
+          "name": "averaging_time_s",
+          "type": "number",
+          "required": false,
+          "min_exclusive": 0,
+          "description": "Averaging time of the reported response, seconds."
+        }
+      ],
+      "optional": true
+    },
+    "calibration_points": {
+      "where": "lab",
+      "description": "One response per run and compound, and per reagent ion and step where these apply. The amount is never typed by the laboratory. For offline platforms it is derived from the standard registry and the delivered volume. For online platforms the mixing ratio is derived from the standard registry, the liquid flow and the gas flow.",
+      "key": [
+        "run_id",
+        "aroma_id",
+        "reagent_ion",
+        "step_no"
       ],
       "foreign_keys": [
         {
@@ -538,6 +668,17 @@
           "ref_columns": [
             "aroma_id"
           ]
+        },
+        {
+          "columns": [
+            "run_id",
+            "step_no"
+          ],
+          "ref_table": "calibration_steps",
+          "ref_columns": [
+            "run_id",
+            "step_no"
+          ]
         }
       ],
       "columns": [
@@ -552,6 +693,21 @@
           "required": true
         },
         {
+          "name": "reagent_ion",
+          "type": "string",
+          "required": false,
+          "vocab": "reagent_ions",
+          "description": "Reagent ion of the channel. Required for platforms marked Y under reagent_ion in registry/vocab/platforms.csv (CITOF). Blank for every other platform."
+        },
+        {
+          "name": "step_no",
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 999,
+          "description": "Step in calibration_steps. Blank when the file is one step."
+        },
+        {
           "name": "response",
           "type": "number",
           "required": true
@@ -560,13 +716,14 @@
           "name": "response_basis",
           "type": "string",
           "required": true,
-          "vocab": "response_basis"
+          "vocab": "response_basis",
+          "description": "What the response is. area_norm is a signal normalised to the reagent ion signal. Use one basis for each compound, platform and reagent ion."
         },
         {
           "name": "quant_ion",
           "type": "string",
           "required": true,
-          "description": "Ion or transition quantified, for example 117.0578 or 118.065>91.054."
+          "description": "Ion or transition whose signal is the response, for example 117.0578 or 118.065>91.054. Where the response is the sum of several ions, list them separated by semicolons."
         },
         {
           "name": "use_for_lod",
@@ -622,6 +779,13 @@
           "required": true
         },
         {
+          "name": "reagent_ion",
+          "type": "string",
+          "required": false,
+          "vocab": "reagent_ions",
+          "description": "Reagent ion of the channel. Required for platforms marked Y under reagent_ion in registry/vocab/platforms.csv (CITOF). Blank for every other platform."
+        },
+        {
           "name": "aroma_id",
           "type": "string",
           "required": false
@@ -670,6 +834,85 @@
           "type": "string",
           "required": false,
           "description": "Semicolon separated QC flags."
+        }
+      ],
+      "optional": true
+    },
+    "sensitivity_estimates": {
+      "where": "lab",
+      "description": "Estimated LOD and LOQ for compounds beyond the panel that have no calibration. Shown on the card separately and marked as estimates. The compound needs an AROMA ID.",
+      "key": [
+        "lab",
+        "platform",
+        "aroma_id",
+        "reagent_ion"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "aroma_id"
+          ],
+          "ref_table": "compounds",
+          "ref_columns": [
+            "aroma_id"
+          ]
+        }
+      ],
+      "columns": [
+        {
+          "name": "lab",
+          "type": "string",
+          "required": true,
+          "vocab": "labs"
+        },
+        {
+          "name": "platform",
+          "type": "string",
+          "required": true,
+          "vocab": "platforms"
+        },
+        {
+          "name": "aroma_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reagent_ion",
+          "type": "string",
+          "required": false,
+          "vocab": "reagent_ions",
+          "description": "Reagent ion of the channel. Required for platforms marked Y under reagent_ion in registry/vocab/platforms.csv (CITOF). Blank for every other platform."
+        },
+        {
+          "name": "lod_estimate",
+          "type": "number",
+          "required": true,
+          "min_exclusive": 0
+        },
+        {
+          "name": "loq_estimate",
+          "type": "number",
+          "required": true,
+          "min_exclusive": 0
+        },
+        {
+          "name": "mixing_ratio_unit",
+          "type": "string",
+          "required": true,
+          "vocab": "mixing_ratio_units"
+        },
+        {
+          "name": "averaging_time_s",
+          "type": "number",
+          "required": false,
+          "min_exclusive": 0,
+          "description": "Averaging time, seconds."
+        },
+        {
+          "name": "estimate_basis",
+          "type": "string",
+          "required": true,
+          "description": "How the sensitivity was estimated."
         }
       ],
       "optional": true

@@ -1,12 +1,13 @@
 # AROMA data submission
 
-Version 0.2. Applies to UoM, EES, LU, UoR, WYT and SFH.
+Version 0.3. Applies to UoM, EES, LU, UoR, WYT and SFH.
 
 ## Materials
 
-- [Blank workbook](https://github.com/trivedi-group/aroma-submission-guidance/raw/main/templates/Submission%20template%20v1.xlsx)
-- [Filled example workbook](https://github.com/trivedi-group/aroma-submission-guidance/raw/main/templates/Example%20filled%20workbook%20v1.xlsx). All values are synthetic.
-- [Blank CSV sheets](templates) and the [example as CSV](example/LU)
+- [Blank workbook](https://github.com/trivedi-group/aroma-submission-guidance/raw/main/templates/Submission%20template%20v2.xlsx)
+- [Filled example workbook](https://github.com/trivedi-group/aroma-submission-guidance/raw/main/templates/Example%20filled%20workbook%20v2.xlsx). All values are synthetic.
+- [Filled gas-phase example workbook](https://github.com/trivedi-group/aroma-submission-guidance/raw/main/templates/Example%20gas-phase%20workbook%20v2.xlsx) for online platforms (CITOF, PTRMS). All values are synthetic.
+- [Blank CSV sheets](templates) and the examples as CSV ([offline](example/LU), [gas-phase](example/EES))
 - [Checker](checker) with instructions
 
 ## Procedure
@@ -26,8 +27,9 @@ Complete steps 1 to 5 for every batch (Figure 1).
 2. Enter one row in sample_manifest for each tube analysed.
 3. Enter one row in run_manifest for each injection.
 4. Enter one row in file_manifest for each file.
-5. Enter one row in calibration_points for each compound in each run.
-6. Select codes from the drop-down lists. Cells with a list accept only allowed codes.
+5. Enter one row in calibration_points for each compound in each run. CITOF needs one row for each reagent ion too.
+6. For CITOF and PTRMS follow the rules under Online platforms.
+7. Select codes from the drop-down lists. Cells with a list accept only allowed codes.
 
 <div>&nbsp;</div>
 
@@ -100,6 +102,7 @@ Complete steps 1 to 5 for every batch (Figure 1).
 
 1. Convert a copy of each raw file to mzML with ProteoWizard msconvert.
 2. Enter the converter and its version in file_manifest.
+3. Skip this step for files that msconvert cannot read, such as CI-TOF .h5 files. Their raw file still needs its row in file_manifest.
 
 ### Step 4. Check
 
@@ -158,8 +161,8 @@ Use the pattern LAB_PLATFORM_YYYYMMDD_SAMPLEID-ALIQUOT_Rnn_RUNNO.ext (Figure 6).
 
 ### Formats
 
-1. Raw data. Keep the vendor file unaltered, zipped per run.
-2. Open copy. Convert to mzML with ProteoWizard msconvert. Record the converter and its version in the file_manifest sheet. Convert one file and report whether the ion mobility dimension is kept before the first batch.
+1. Raw data. Keep the vendor file unaltered, zipped per run. A single-file format such as .h5 needs no zip.
+2. Open copy. Convert to mzML with ProteoWizard msconvert where it can read the raw file. Record the converter and its version in the file_manifest sheet. Where it cannot, as for CI-TOF .h5 files, submit the .h5 file as raw_vendor and leave out the mzML file. This is an interim exception until an open copy can be made another way. Send a short note that says which data sets in the file hold the spectra, the mass axis, the time axis and the reagent ion channel, as a .txt file of kind log. Convert one file and report whether the ion mobility dimension is kept before the first batch.
 3. Tables. Use the workbook. For tables over about 50,000 rows use UTF-8 CSV with the same headers.
 4. Write dates as YYYY-MM-DD. Write date and time as ISO 8601 with a UTC offset, typed as text.
 5. Use a decimal point.
@@ -167,17 +170,34 @@ Use the pattern LAB_PLATFORM_YYYYMMDD_SAMPLEID-ALIQUOT_Rnn_RUNNO.ext (Figure 6).
 
 ### Compound responses
 
-Each laboratory processes its own raw data and reports one response per run and compound.
+Each laboratory processes its own raw data and reports one response per run and compound, and per reagent ion and step where these apply.
 
-1. Record processing_software and processing_version for every run.
-2. Record quant_ion for every response.
-3. Set use_for_lod and in_range from the laboratory SOP.
-4. List untargeted features in the features sheet. Keep unassigned features.
-5. Keep the raw and mzML files with their checksums. AROMA may reprocess them centrally.
+1. Set instrument_id, method_id and sop_id for the laboratory itself. Use one fixed code for each. Every laboratory follows its own SOP.
+2. Record processing_software and processing_version for every run.
+3. Record quant_ion for every response. This is the m/z of the ion, or the transition, whose signal is the response. Where the response is the sum of several ions of one compound, list them separated by semicolons.
+4. Set use_for_lod and in_range from the laboratory SOP.
+5. List untargeted features in the features sheet. Keep unassigned features.
+6. Keep the raw and mzML files with their checksums. AROMA may reprocess them centrally.
+
+### Online platforms
+
+These rules apply to CITOF and PTRMS.
+
+1. Use one platform code for the instrument. Record the channel in reagent_ion (iodide, bromide, benzene or acetone) on every CITOF response, feature and estimate. Keep all channels in one workbook.
+2. In sample_manifest leave sorbent, volume_ml, flow_ml_min, storage_duration_h and transport_conditions blank. Enter the start and end of the sampled period, the inlet, the temperature and the relative humidity.
+3. Do not type a mixing ratio. AROMA derives it for each compound from the certified concentration of the standard, the liquid flow and the gas flow. Leave delivered_volume_ul blank.
+4. Record the liquid flow, the total gas flow after any dilution, the averaging time, and the reference temperature and pressure of the gas flow controller in gas_flow_ref_temp_c and gas_flow_ref_pressure_kpa.
+5. Where each concentration step is its own raw file, give each file its own run and enter the flows in run_manifest. Leave calibration_steps empty.
+6. Where one raw file holds several steps, keep one run_id for the file. Enter one row per step in calibration_steps and give the step_no on each response. Leave the flows in run_manifest blank, but still enter the reference temperature and pressure there.
+7. Use response_basis area_norm for a signal normalised to the reagent ion signal. Do not mix bases for one compound and channel.
+8. Report one response per compound, reagent ion and step. Use one ion, or the sum of several ions from the same channel, in the same way in every run. Do not sum across reagent ions. The features sheet can list the separate ions.
+9. Do not calculate LOD or LOQ. AROMA derives both for each compound and channel from at least five different mixing ratios marked use_for_lod.
+10. Report compounds found in real air in the features sheet. calibration_points holds standard and spiked runs only.
+11. Use sensitivity_estimates only for compounds beyond the panel that have no calibration. The card shows them separately, marked as estimates.
 
 ### Checks
 
-The checker tests every column, the links between sheets, the agreement between file names and the run_manifest, that an amount can be derived for every response, and that each sample ID lies in an allocated block. Correct every error before submitting.
+The checker tests every column, the links between sheets, the agreement between file names and the run_manifest, that an amount or a mixing ratio can be derived for every response, and that each sample ID lies in an allocated block. Correct every error before submitting.
 
 ### Retained records
 
@@ -189,9 +209,9 @@ One sheet per table. * marks a required column. Complete an optional sheet only 
 
 ### sample_manifest
 
-One row per aliquot analysed by the laboratory. The mandatory collection fields are required for every sample type except standards.
+One row per aliquot analysed by the laboratory. The mandatory collection fields are required for every sample type except standards. Sorbent, volume, flow, storage and transport are not required for an aliquot that is measured only on online platforms (CITOF, PTRMS).
 
-Columns: sample_id*, aliquot*, sample_type*, matrix_code*, parent_std_id, holding_lab*, collection_datetime*, collection_device*, sorbent*, volume_ml*, flow_ml_min*, temperature_c*, rel_humidity_pct*, storage_duration_h*, transport_conditions*
+Columns: sample_id*, aliquot*, sample_type*, matrix_code*, parent_std_id, holding_lab*, collection_datetime*, collection_end_datetime, collection_device*, sorbent*, volume_ml*, flow_ml_min*, temperature_c*, rel_humidity_pct*, storage_duration_h*, transport_conditions*
 
 ### sample_attributes (optional)
 
@@ -203,25 +223,37 @@ Columns: sample_id*, aliquot*, attribute*, value*
 
 One row per acquisition. The run_id is the file name without its extension and encodes lab, platform, date, sample, aliquot and run number.
 
-Columns: run_id*, lab*, platform*, run_date*, sample_id*, aliquot*, run_no*, replicate*, batch_id*, run_type*, run_status*, status_note, injection_datetime*, instrument_id*, method_id*, sop_id*, sop_version*, delivered_volume_ul, processing_software*, processing_version*, internal_standard
+Columns: run_id*, lab*, platform*, run_date*, sample_id*, aliquot*, run_no*, replicate*, batch_id*, run_type*, run_status*, status_note, injection_datetime*, run_end_datetime, instrument_id*, method_id*, sop_id*, sop_version*, delivered_volume_ul, liquid_flow_ul_min, gas_flow_l_min, gas_flow_ref_temp_c, gas_flow_ref_pressure_kpa, averaging_time_s, processing_software*, processing_version*, internal_standard
 
 ### file_manifest
 
-One row per file, raw or exported. Raw vendor folders are archived as a single zip so that one checksum covers them.
+One row per file, raw or exported. Every run with run_status ok needs its raw_vendor row. An mzML row is needed only where msconvert can read the raw file. Raw vendor folders are archived as a single zip so that one checksum covers them.
 
 Columns: file_name*, run_id, kind*, sha256*, size_bytes*, uri, converter_version
 
+### calibration_steps (optional)
+
+One row per concentration step, only for a raw file that holds several steps. A file that holds one step needs no row here, and its flows go in run_manifest.
+
+Columns: run_id*, step_no*, start_datetime*, end_datetime*, liquid_flow_ul_min, gas_flow_l_min, averaging_time_s
+
 ### calibration_points (optional)
 
-One response per run and compound. The amount is never typed by the laboratory. It is derived from the standard registry and the delivered volume in the run manifest.
+One response per run and compound, and per reagent ion and step where these apply. The amount is never typed by the laboratory. For offline platforms it is derived from the standard registry and the delivered volume. For online platforms the mixing ratio is derived from the standard registry, the liquid flow and the gas flow.
 
-Columns: run_id*, aroma_id*, response*, response_basis*, quant_ion*, use_for_lod*, in_range*
+Columns: run_id*, aroma_id*, reagent_ion, step_no, response*, response_basis*, quant_ion*, use_for_lod*, in_range*
 
 ### features (optional)
 
 Harmonised feature table, one row per run and feature. Unassigned features are kept, with a blank aroma_id.
 
-Columns: run_id*, feature_id*, aroma_id, rt_min, mz*, adduct, area, area_is_ratio, id_level, snr, flags
+Columns: run_id*, feature_id*, reagent_ion, aroma_id, rt_min, mz*, adduct, area, area_is_ratio, id_level, snr, flags
+
+### sensitivity_estimates (optional)
+
+Estimated LOD and LOQ for compounds beyond the panel that have no calibration. Shown on the card separately and marked as estimates. The compound needs an AROMA ID.
+
+Columns: lab*, platform*, aroma_id*, reagent_ion, lod_estimate*, loq_estimate*, mixing_ratio_unit*, averaging_time_s, estimate_basis*
 
 ### ccs_results (optional)
 
@@ -286,6 +318,24 @@ Columns: lab*, platform*, aroma_id*, adduct*, buffer_gas*, method*, calibrant*, 
 | failed |
 | excluded |
 
+### Reagent ions
+
+| code |
+|---|
+| iodide |
+| bromide |
+| benzene |
+| acetone |
+
+### Response basis
+
+| code |
+|---|
+| area |
+| area_ratio_is |
+| height |
+| area_norm |
+
 ### File kinds
 
 | kind | extension |
@@ -297,6 +347,7 @@ Columns: lab*, platform*, aroma_id*, adduct*, buffer_gas*, method*, calibrant*, 
 | raw_vendor | wiff.zip |
 | raw_vendor | qgd |
 | raw_vendor | lcd |
+| raw_vendor | h5 |
 | mzml | mzML |
 | mzml | mzML.gz |
 | feature_table | csv |

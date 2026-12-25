@@ -1,7 +1,7 @@
 """Check a laboratory submission folder before it is sent to the AROMA database.
 
     python scripts/check_submission.py submissions/LU/20270209_B01
-    python scripts/check_submission.py "Submission v1 LU.xlsx" -lab LU
+    python scripts/check_submission.py "Submission v2 LU.xlsx" -lab LU
 
 The lab code is taken from the first folder name under submissions/ unless -lab is given.
 Exit status is 0 when there are no errors. Nothing is written or changed.

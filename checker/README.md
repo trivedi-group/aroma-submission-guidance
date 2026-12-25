@@ -13,7 +13,7 @@ Checks a filled workbook or a folder of CSV sheets before it is submitted. The c
 
 ## Test with the example
 
-Run `python scripts/check_submission.py "../templates/Example filled workbook v1.xlsx" -lab LU -standards ../example/standards`. The output ends with PASS.
+Run `python scripts/check_submission.py "../templates/Example filled workbook v2.xlsx" -lab LU -standards ../example/standards`. The output ends with PASS. The gas-phase example is checked in the same way with -lab EES.
 
 ## Notes
 
